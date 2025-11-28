@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minha Loja - Produtos Incríveis</title>
+    <!-- Tailwind CSS (via CDN para simplicidade) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Animação suave para o Toast */
+        .toast-enter {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        .toast-enter-active {
+            transform: translateX(0);
+            opacity: 1;
+            transition: all 300ms ease-out;
+        }
+        .toast-exit {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        .toast-exit-active {
+            transform: translateX(100%);
+            opacity: 0;
+            transition: all 300ms ease-in;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans flex flex-col min-h-screen">
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="text-indigo-600 w-8 h-8"></i>
+                    <span class="font-bold text-xl text-gray-900">TechStore</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button class="relative p-2 text-gray-600 hover:text-indigo-600 transition">
+                        <i data-lucide="shopping-cart" class="w-6 h-6"></i>
+                        <span id="cart-count" class="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-100 transform translate-x-1/4 -translate-y-1/4 bg-red-600 rounded-full hidden">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <div class="bg-indigo-600 text-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
+            <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl mb-4">
+                Encontre o que você precisa
+            </h1>
+            <p class="mt-4 text-xl text-indigo-100 max-w-3xl mx-auto">
+                Os melhores produtos de tecnologia com os melhores preços. Qualidade garantida e entrega rápida.
+            </p>
+        </div>
+    </div>
+
+    <!-- Lista de Produtos -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-2xl font-bold text-gray-900">Destaques</h2>
+            
+            <!-- Filtro simples (Visual) -->
+            <div class="flex gap-2">
+                <select id="category-filter" class="border-gray-300 border rounded-md px-3 py-1 text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="all">Todas as Categorias</option>
+                    <option value="eletronicos">Eletrônicos</option>
+                    <option value="acessorios">Acessórios</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Container de Loading -->
+        <div id="loading-skeleton" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            <!-- Items de esqueleto repetidos via JS -->
+        </div>
+
+        <!-- Container de Erro -->
+        <div id="error-container" class="hidden text-center py-12">
+            <i data-lucide="wifi-off" class="w-12 h-12 text-gray-400 mx-auto mb-4"></i>
+            <h3 class="text-lg font-medium text-gray-900">Erro ao carregar produtos</h3>
+            <p class="text-gray-500 mb-4">Não foi possível conectar ao servidor.</p>
+            <button onclick="app.init()" class="text-indigo-600 hover:text-indigo-800 font-semibold">Tentar novamente</button>
+        </div>
+
+        <!-- Grid de Produtos Real -->
+        <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 hidden">
+            <!-- Os cards serão injetados aqui -->
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="md:flex md:justify-between items-center">
+                <div class="mb-4 md:mb-0">
+                    <span class="font-bold text-xl">TechStore</span>
+                    <p class="text-gray-400 text-sm mt-1">&copy; 2024 Todos os direitos reservados.</p>
+                </div>
+                <div class="flex space-x-6">
+                    <a href="#" class="text-gray-400 hover:text-white transition">Instagram</a>
+                    <a href="#" class="text-gray-400 hover:text-white transition">Twitter</a>
+                    <a href="#" class="text-gray-400 hover:text-white transition">Contato</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // Inicializa ícones
+        lucide.createIcons();
+
+        // Configuração da Aplicação
+        const CONFIG = {
+            // TODO: Quando subir o backend na Vercel, troque essa URL
+            // Exemplo: 'https://meu-backend-vercel.vercel.app/api/products'
+            API_URL: null, 
+            USE_MOCK_DATA: true // Mude para false quando tiver o backend pronto
+        };
+
+        // Dados Mockados (Simulando o Supabase)
+        const MOCK_PRODUCTS = [
+            {
+                id: 1,
+                name: "Headphone Bluetooth Pro",
+                description: "Cancelamento de ruído ativo e 30h de bateria.",
+                price: 299.90,
+                image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop&q=60",
+                category: "eletronicos"
+            },
+            {
+                id: 2,
+                name: "Smartwatch Series 5",
+                description: "Monitoramento cardíaco, GPS e resistente à água.",
+                price: 450.00,
+                image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop&q=60",
+                category: "acessorios"
+            },
+            {
+                id: 3,
+                name: "Câmera Instantânea",
+                description: "Capture momentos e imprima na hora. Estilo retrô.",
+                price: 389.90,
+                image: "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=500&auto=format&fit=crop&q=60",
+                category: "eletronicos"
+            },
+            {
+                id: 4,
+                name: "Tênis Runner X",
+                description: "Conforto máximo para suas corridas diárias.",
+                price: 199.90,
+                image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&auto=format&fit=crop&q=60",
+                category: "acessorios"
+            },
+             {
+                id: 5,
+                name: "Óculos de Sol Vibe",
+                description: "Proteção UV400 com armação leve e resistente.",
+                price: 89.90,
+                image: "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=500&auto=format&fit=crop&q=60",
+                category: "acessorios"
+            },
+             {
+                id: 6,
+                name: "Console Portátil Retro",
+                description: "Mais de 5000 jogos clássicos no seu bolso.",
+                price: 150.00,
+                image: "https://images.unsplash.com/photo-1592840496694-26d035b52b48?w=500&auto=format&fit=crop&q=60",
+                category: "eletronicos"
+            }
+        ];
+
+        // Estado da Aplicação
+        const state = {
+            cart: [],
+            products: []
+        };
+
+        const app = {
+            init: async () => {
+                app.renderSkeleton();
+                try {
+                    const products = await app.fetchProducts();
+                    state.products = products;
+                    app.renderProducts(products);
+                } catch (error) {
+                    console.error("Erro:", error);
+                    document.getElementById('loading-skeleton').classList.add('hidden');
+                    document.getElementById('error-container').classList.remove('hidden');
+                }
+            },
+
+            // Simula ou busca dados reais
+            fetchProducts: async () => {
+                if (CONFIG.USE_MOCK_DATA) {
+                    // Simula delay de rede de 1.5s
+                    return new Promise((resolve) => {
+                        setTimeout(() => resolve(MOCK_PRODUCTS), 1500);
+                    });
+                } else {
+                    // CÓDIGO REAL PARA O BACKEND DA VERCEL
+                    const response = await fetch(CONFIG.API_URL);
+                    if (!response.ok) throw new Error('Falha na requisição');
+                    return await response.json();
+                }
+            },
+
+            renderSkeleton: () => {
+                const container = document.getElementById('loading-skeleton');
+                container.innerHTML = Array(6).fill(0).map(() => `
+                    <div class="bg-white rounded-lg shadow-md overflow-hidden animate-pulse">
+                        <div class="h-48 bg-gray-200"></div>
+                        <div class="p-5">
+                            <div class="h-6 bg-gray-200 rounded w-3/4 mb-3"></div>
+                            <div class="h-4 bg-gray-200 rounded w-full mb-2"></div>
+                            <div class="h-4 bg-gray-200 rounded w-2/3 mb-4"></div>
+                            <div class="flex justify-between items-center mt-4">
+                                <div class="h-6 bg-gray-200 rounded w-1/4"></div>
+                                <div class="h-10 bg-gray-200 rounded w-1/3"></div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+                container.classList.remove('hidden');
+                document.getElementById('products-grid').classList.add('hidden');
+                document.getElementById('error-container').classList.add('hidden');
+            },
+
+            renderProducts: (products) => {
+                const container = document.getElementById('products-grid');
+                
+                // Formata moeda
+                const formatPrice = (price) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price);
+
+                container.innerHTML = products.map(product => `
+                    <div class="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300 flex flex-col h-full group">
+                        <div class="relative overflow-hidden h-56">
+                            <img src="${product.image}" alt="${product.name}" class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500">
+                             <div class="absolute top-2 right-2 bg-white/90 backdrop-blur-sm px-2 py-1 rounded text-xs font-semibold text-gray-700 uppercase tracking-wide">
+                                ${product.category}
+                            </div>
+                        </div>
+                        <div class="p-5 flex flex-col flex-grow">
+                            <h3 class="text-xl font-bold text-gray-900 mb-2">${product.name}</h3>
+                            <p class="text-gray-600 text-sm mb-4 flex-grow line-clamp-3">${product.description}</p>
+                            
+                            <div class="flex items-center justify-between mt-auto pt-4 border-t border-gray-100">
+                                <span class="text-2xl font-bold text-indigo-600">${formatPrice(product.price)}</span>
+                                <button onclick="app.addToCart(${product.id})" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                    <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                                    Comprar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                document.getElementById('loading-skeleton').classList.add('hidden');
+                container.classList.remove('hidden');
+                
+                // Re-inicializa ícones nos novos elementos
+                lucide.createIcons();
+            },
+
+            addToCart: (productId) => {
+                const product = state.products.find(p => p.id === productId);
+                if (product) {
+                    state.cart.push(product);
+                    app.updateCartCount();
+                    app.showToast(`${product.name} adicionado ao carrinho!`);
+                }
+            },
+
+            updateCartCount: () => {
+                const countBadge = document.getElementById('cart-count');
+                countBadge.innerText = state.cart.length;
+                countBadge.classList.remove('hidden');
+                
+                // Pequena animação no ícone
+                countBadge.parentElement.classList.add('scale-110');
+                setTimeout(() => countBadge.parentElement.classList.remove('scale-110'), 200);
+            },
+
+            showToast: (message) => {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = 'bg-gray-900 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 toast-enter';
+                toast.innerHTML = `
+                    <i data-lucide="check-circle" class="text-green-400 w-5 h-5"></i>
+                    <span>${message}</span>
+                `;
+                
+                container.appendChild(toast);
+                lucide.createIcons();
+
+                // Trigger animation
+                requestAnimationFrame(() => {
+                    toast.classList.add('toast-enter-active');
+                    toast.classList.remove('toast-enter');
+                });
+
+                // Remove after 3 seconds
+                setTimeout(() => {
+                    toast.classList.add('toast-exit-active');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            }
+        };
+
+        // Filtro de Categoria (Lógica simples no Frontend)
+        document.getElementById('category-filter').addEventListener('change', (e) => {
+            const category = e.target.value;
+            if (category === 'all') {
+                app.renderProducts(state.products);
+            } else {
+                const filtered = state.products.filter(p => p.category === category);
+                app.renderProducts(filtered);
+            }
+        });
+
+        // Iniciar
+        app.init();
+
+    </script>
+</body>
+</html>
